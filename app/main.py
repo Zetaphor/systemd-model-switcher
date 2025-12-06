@@ -2,8 +2,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from .schemas import ServiceStatus
-from .systemd import SERVICE_DIR, control_service, get_service_status, list_services, SystemdError
+from .schemas import ServiceLogs, ServiceStatus
+from .systemd import SERVICE_DIR, SystemdError, control_service, get_service_logs, get_service_status, list_services
 
 app = FastAPI(title="Systemd User Services")
 templates = Jinja2Templates(directory="templates")
@@ -44,6 +44,20 @@ async def service_statuses() -> list[ServiceStatus]:
                 )
             )
     return statuses
+
+
+@app.get("/api/services/{service}/logs", response_model=ServiceLogs)
+async def service_logs(service: str, lines: int = 200) -> ServiceLogs:
+    services = list_services()
+    if service not in services:
+        raise HTTPException(status_code=404, detail=f"Service {service} not found in {SERVICE_DIR}")
+
+    try:
+        logs = get_service_logs(service, lines=lines)
+    except SystemdError as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    return ServiceLogs(service=service, logs=logs)
 
 
 @app.post("/api/services/{service}/{action}", response_model=ServiceStatus)

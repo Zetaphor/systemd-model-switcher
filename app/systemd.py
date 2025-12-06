@@ -63,3 +63,25 @@ def control_service(service: str, action: str) -> None:
     if result.returncode != 0:
         raise SystemdError(result.stderr.strip() or f"systemctl {action} failed for {service}")
 
+
+def get_service_logs(service: str, lines: int = 200) -> list[str]:
+    """Return the latest journal logs for a service."""
+    result = subprocess.run(
+        [
+            "journalctl",
+            "--user",
+            "--unit",
+            service,
+            f"--lines={lines}",
+            "--no-pager",
+            "--output=short",
+        ],
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode != 0:
+        raise SystemdError(result.stderr.strip() or f"journalctl failed for {service}")
+
+    # Splitlines keeps ordering newest last (journalctl default).
+    return [line for line in result.stdout.splitlines() if line]
+

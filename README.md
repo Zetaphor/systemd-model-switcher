@@ -41,6 +41,7 @@ export SYSTEMD_USER_DIR=/path/to/custom/services
 
 - `GET /api/services` — list services with their states.
 - `POST /api/services/{service}/{action}` — perform `start|stop|restart|enable|disable` on a service.
+- `GET /api/services/{service}/logs?lines=200` — fetch recent journal logs for a service.
 
 ## Notes
 

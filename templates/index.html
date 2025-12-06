@@ -137,6 +137,10 @@
       width: 1%;
     }
 
+    .service-row {
+      cursor: pointer;
+    }
+
     tbody tr:last-child td {
       border-bottom: none;
     }
@@ -172,6 +176,48 @@
 
     tbody tr:hover {
       background: #191e2a;
+    }
+
+    .log-row td {
+      background: #0f1219;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .log-card {
+      background: #0f1219;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.55);
+    }
+
+    .log-card__header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+
+    .log-title {
+      font-weight: 700;
+      color: var(--text);
+      font-size: 14px;
+    }
+
+    .log-content {
+      margin: 0;
+      max-height: 280px;
+      overflow: auto;
+      font-family: ui-monospace, SFMono-Regular, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #e5e7eb;
+      background: #0c1016;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      white-space: pre-wrap;
     }
 
     .tag {
@@ -362,19 +408,31 @@
         : "—";
 
       const isEnabled = service.unit_file_state === "enabled";
+      const logId = `logs-${encodeURIComponent(service.name)}`;
 
       return `
-          <tr>
+          <tr class="service-row" data-service="${service.name}" onclick="toggleLogs('${service.name}')">
             <td class="service-name"><code>${service.name}</code></td>
             <td>${service.description ?? "—"}</td>
             <td>${unitState}</td>
             <td>${active}</td>
             <td>${service.sub_state ? formatLabel(service.sub_state) : "—"}</td>
             <td class="actions">
-              <button class="primary" onclick="doAction('${service.name}', 'start')" ${service.active_state === "active" ? "disabled" : ""}>Start</button>
-              <button class="danger" onclick="doAction('${service.name}', 'stop')" ${service.active_state !== "active" ? "disabled" : ""}>Stop</button>
-              <button class="ghost" onclick="doAction('${service.name}', 'restart')">Restart</button>
-              <button class="${isEnabled ? "danger" : "primary"}" onclick="doAction('${service.name}', '${isEnabled ? "disable" : "enable"}')" ${isEnabled ? "" : ""}>${isEnabled ? "Disable" : "Enable"}</button>
+              <button class="primary" onclick="event.stopPropagation(); doAction('${service.name}', 'start')" ${service.active_state === "active" ? "disabled" : ""}>Start</button>
+              <button class="danger" onclick="event.stopPropagation(); doAction('${service.name}', 'stop')" ${service.active_state !== "active" ? "disabled" : ""}>Stop</button>
+              <button class="ghost" onclick="event.stopPropagation(); doAction('${service.name}', 'restart')">Restart</button>
+              <button class="${isEnabled ? "danger" : "primary"}" onclick="event.stopPropagation(); doAction('${service.name}', '${isEnabled ? "disable" : "enable"}')">${isEnabled ? "Disable" : "Enable"}</button>
+            </td>
+          </tr>
+          <tr class="log-row" data-service="${service.name}" data-log-id="${logId}" style="display: none;">
+            <td colspan="6">
+              <div class="log-card">
+                <div class="log-card__header">
+                  <div class="log-title">Logs for <code>${service.name}</code></div>
+                  <button class="ghost" onclick="event.stopPropagation(); refreshLogs('${service.name}')">Refresh Logs</button>
+                </div>
+                <pre class="log-content" id="${logId}">Tap row to load logs...</pre>
+              </div>
             </td>
           </tr>
         `;
@@ -408,8 +466,57 @@
       }
     }
 
+    function hasOpenLogs() {
+      return Boolean(document.querySelector('.log-row[data-open="true"]'));
+    }
+
+    async function refreshLogs(service) {
+      const logRow = document.querySelector(`.log-row[data-service="${service}"]`);
+      if (!logRow) return;
+      const logId = logRow.getAttribute("data-log-id");
+      const logEl = document.getElementById(logId);
+      if (!logEl) return;
+
+      logEl.textContent = "Loading logs...";
+      try {
+        const res = await fetch(`/api/services/${encodeURIComponent(service)}/logs?lines=200`);
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.detail || "Request failed");
+        }
+        const data = await res.json();
+        logEl.textContent = (data.logs && data.logs.length) ? data.logs.join("\n") : "No log entries.";
+        logEl.dataset.loaded = "true";
+      } catch (err) {
+        logEl.textContent = `Failed to load logs: ${err}`;
+      }
+    }
+
+    function toggleLogs(service) {
+      const logRow = document.querySelector(`.log-row[data-service="${service}"]`);
+      if (!logRow) return;
+      const isOpen = logRow.dataset.open === "true";
+      if (isOpen) {
+        logRow.style.display = "none";
+        logRow.dataset.open = "false";
+        return;
+      }
+      logRow.style.display = "table-row";
+      logRow.dataset.open = "true";
+      const logEl = document.getElementById(logRow.getAttribute("data-log-id"));
+      if (logEl && logEl.dataset.loaded !== "true") {
+        refreshLogs(service);
+      }
+    }
+
     loadServices();
-    setInterval(loadServices, 5000);
+    setInterval(() => {
+      if (hasOpenLogs()) {
+        statusEl.textContent = "Auto-refresh paused while viewing logs.";
+        return;
+      }
+      loadServices();
+    }, 5000);
   </script>
 </body>
 

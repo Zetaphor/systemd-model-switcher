@@ -8,3 +8,8 @@ class ServiceStatus(BaseModel):
     active_state: str | None = None
     sub_state: str | None = None
 
+
+class ServiceLogs(BaseModel):
+    service: str
+    logs: list[str]
+
