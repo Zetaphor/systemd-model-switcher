@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="darkreader" content="disable" />
+  <title>Systemd User Services</title>
+  <style>
+    :root {
+      --bg: #0d0f12;
+      --bg-2: #0a0c10;
+      --card: #11151d;
+      --card-2: #0f1219;
+      --border: #1b202a;
+      --border-strong: #232a36;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #4b5563;
+      --accent-strong: #374151;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Inter", system-ui, -apple-system, Segoe UI, sans-serif;
+      background: radial-gradient(circle at 20% 20%, #14171d, #10131a 45%, #0b0d11 85%);
+      color: var(--text);
+    }
+
+    .page {
+      max-width: 1280px;
+      margin: 40px auto 64px;
+      padding: 0 32px;
+    }
+
+    .hero {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 22px 38px -26px rgba(0, 0, 0, 0.7);
+    }
+
+    .hero__text h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      letter-spacing: -0.01em;
+    }
+
+    .hero__text p {
+      margin: 0;
+      color: var(--muted);
+    }
+
+    .eyebrow {
+      margin: 0 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+      font-size: 12px;
+      color: var(--accent);
+    }
+
+    code {
+      background: var(--card-2);
+      padding: 3px 6px;
+      border-radius: 6px;
+      font-size: 13px;
+    }
+
+    .card {
+      margin-top: 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 22px 38px -26px rgba(0, 0, 0, 0.7);
+    }
+
+    .card__header {
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+    }
+
+    .card__header h2 {
+      margin: 0;
+      font-size: 18px;
+    }
+
+    .muted {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .legend {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .table-wrapper {
+      width: 100%;
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+    }
+
+    th,
+    td {
+      padding: 14px 16px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .service-name {
+      white-space: nowrap;
+      width: 1%;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:first-child td:first-child {
+      border-top-left-radius: 12px;
+    }
+
+    tbody tr:first-child td:last-child {
+      border-top-right-radius: 12px;
+    }
+
+    tbody tr:last-child td:first-child {
+      border-bottom-left-radius: 12px;
+    }
+
+    tbody tr:last-child td:last-child {
+      border-bottom-right-radius: 12px;
+    }
+
+    th {
+      background: #131824;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 12px;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+    }
+
+    tbody tr {
+      transition: background 0.12s ease;
+    }
+
+    tbody tr:hover {
+      background: #191e2a;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+
+    .ok {
+      background: rgba(34, 197, 94, 0.15);
+      color: #a7f3d0;
+      border-color: rgba(34, 197, 94, 0.4);
+    }
+
+    .warn {
+      background: rgba(245, 158, 11, 0.14);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+
+    .error {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    button {
+      padding: 10px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      background: #171c26;
+      cursor: pointer;
+      font-weight: 700;
+      transition: all 0.12s ease;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+      color: var(--text);
+    }
+
+    button:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 8px 14px -10px rgba(0, 0, 0, 0.55);
+      background: #1c2230;
+    }
+
+    button:disabled {
+      color: #6b7280;
+      cursor: not-allowed;
+      background: #0f131b;
+      transform: none;
+      box-shadow: none;
+      border-color: #1f2937;
+    }
+
+    .primary {
+      background: var(--accent);
+      color: #f8fafc;
+      border-color: var(--accent-strong);
+    }
+
+    .primary:hover {
+      background: var(--accent-strong);
+    }
+
+    .danger {
+      background: rgba(239, 68, 68, 0.1);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.4);
+    }
+
+    .danger:hover {
+      background: rgba(239, 68, 68, 0.18);
+    }
+
+    .ghost {
+      background: #171c26;
+      color: var(--text);
+    }
+
+    .actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      flex-wrap: nowrap;
+    }
+
+    #status {
+      margin-top: 18px;
+      font-size: 14px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      min-height: 40px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.55);
+    }
+
+    #status::before {
+      content: "•";
+      color: var(--accent);
+      font-size: 18px;
+      line-height: 1;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="hero__text">
+        <p class="eyebrow">Systemctl Dashboard</p>
+        <h1>Systemd User Services</h1>
+        <p>Monitoring Services in <code>{{ service_dir }}</code></p>
+      </div>
+      <div class="hero__actions">
+        <button class="ghost" onclick="loadServices()">Refresh Now</button>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="card__header">
+        <div>
+          <h2>Services</h2>
+          <div class="muted">Start, Stop, or Restart Your User Units</div>
+        </div>
+        <div class="legend">
+          <span class="tag ok">Active</span>
+          <span class="tag warn">Inactive</span>
+          <span class="tag error">Failed</span>
+        </div>
+      </div>
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Service</th>
+              <th>Description</th>
+              <th>Unit State</th>
+              <th>Active</th>
+              <th>Sub State</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="services-body">
+            <tr>
+              <td colspan="6">Loading...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <div id="status" role="status" aria-live="polite">Live Updates Every 5 Seconds.</div>
+  </div>
+
+  <script>
+    const bodyEl = document.getElementById("services-body");
+    const statusEl = document.getElementById("status");
+
+    function formatLabel(text) {
+      if (!text) return "Unknown";
+      return text
+        .split(/[\s-_]+/)
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" ");
+    }
+
+    function tag(text, cls) {
+      return `<span class="tag ${cls}">${formatLabel(text)}</span>`;
+    }
+
+    function renderRow(service) {
+      const active =
+        service.active_state === "active"
+          ? tag(service.active_state || "unknown", "ok")
+          : service.active_state === "inactive"
+            ? tag(service.active_state, "warn")
+            : tag(service.active_state || "unknown", "error");
+
+      const unitState = service.unit_file_state
+        ? tag(service.unit_file_state, service.unit_file_state === "enabled" ? "ok" : "warn")
+        : "—";
+
+      const isEnabled = service.unit_file_state === "enabled";
+
+      return `
+          <tr>
+            <td class="service-name"><code>${service.name}</code></td>
+            <td>${service.description ?? "—"}</td>
+            <td>${unitState}</td>
+            <td>${active}</td>
+            <td>${service.sub_state ? formatLabel(service.sub_state) : "—"}</td>
+            <td class="actions">
+              <button class="primary" onclick="doAction('${service.name}', 'start')" ${service.active_state === "active" ? "disabled" : ""}>Start</button>
+              <button class="danger" onclick="doAction('${service.name}', 'stop')" ${service.active_state !== "active" ? "disabled" : ""}>Stop</button>
+              <button class="ghost" onclick="doAction('${service.name}', 'restart')">Restart</button>
+              <button class="${isEnabled ? "danger" : "primary"}" onclick="doAction('${service.name}', '${isEnabled ? "disable" : "enable"}')" ${isEnabled ? "" : ""}>${isEnabled ? "Disable" : "Enable"}</button>
+            </td>
+          </tr>
+        `;
+    }
+
+    async function loadServices() {
+      try {
+        const res = await fetch("/api/services");
+        if (!res.ok) throw new Error("Failed to load services");
+        const data = await res.json();
+        bodyEl.innerHTML = data.map(renderRow).join("") || "<tr><td colspan='6'>No Services Found.</td></tr>";
+        statusEl.textContent = `Last Updated ${new Date().toLocaleTimeString()}`;
+      } catch (err) {
+        bodyEl.innerHTML = `<tr><td colspan="6">Error Loading Services: ${err}</td></tr>`;
+        statusEl.textContent = "";
+      }
+    }
+
+    async function doAction(service, action) {
+      statusEl.textContent = `Running ${formatLabel(action)} on ${service}...`;
+      try {
+        const res = await fetch(`/api/services/${encodeURIComponent(service)}/${action}`, { method: "POST" });
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body.detail || "Request failed");
+        }
+        await loadServices();
+        statusEl.textContent = `${formatLabel(action)} Succeeded for ${service}`;
+      } catch (err) {
+        statusEl.textContent = `${formatLabel(action)} Failed for ${service}: ${err}`;
+      }
+    }
+
+    loadServices();
+    setInterval(loadServices, 5000);
+  </script>
+</body>
+
+</html>
